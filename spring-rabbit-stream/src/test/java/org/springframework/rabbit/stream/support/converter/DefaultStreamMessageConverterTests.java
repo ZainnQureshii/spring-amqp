@@ -5,11 +5,17 @@
 
 package org.springframework.rabbit.stream.support.converter;
 
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+
 import com.rabbitmq.stream.MessageHandler.Context;
 import com.rabbitmq.stream.Properties;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.rabbit.stream.support.StreamMessageProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +71,44 @@ public class DefaultStreamMessageConverterTests {
 		msg = converter.toMessage(streamMessage, smp2);
 		assertThat(msg.getMessageProperties()).isSameAs(smp2);
 		assertThat(smp2).isEqualTo(smp);
+	}
+
+	@Test
+	void booleanAndDateHeadersAreMapped() {
+		Date date = new Date(1_800_000_000_123L);
+		StreamMessageProperties smp = new StreamMessageProperties();
+		smp.setHeader("booleanHeader", true);
+		smp.setHeader("dateHeader", date);
+
+		com.rabbitmq.stream.Message streamMessage =
+				new DefaultStreamMessageConverter().fromMessage(new Message("payload".getBytes(), smp));
+
+		assertThat(streamMessage.getApplicationProperties())
+				.containsEntry("booleanHeader", true)
+				.containsEntry("dateHeader", date);
+	}
+
+	@Test
+	void unsupportedHeaderValuesAreMappedToStrings() {
+		Instant instant = Instant.ofEpochMilli(1_800_000_000_123L);
+		StreamMessageProperties smp = new StreamMessageProperties();
+		smp.setHeader("instantHeader", instant);
+		smp.setHeader("enumHeader", MessageDeliveryMode.PERSISTENT);
+		smp.setHeader("classHeader", String.class);
+		smp.setHeader("listHeader", List.of("one", 2));
+		smp.setHeader("mapHeader", Map.of("key", 1));
+		smp.setHeader("nullHeader", null);
+
+		com.rabbitmq.stream.Message streamMessage =
+				new DefaultStreamMessageConverter().fromMessage(new Message("payload".getBytes(), smp));
+
+		assertThat(streamMessage.getApplicationProperties())
+				.containsEntry("instantHeader", instant.toString())
+				.containsEntry("enumHeader", "PERSISTENT")
+				.containsEntry("classHeader", "java.lang.String")
+				.containsEntry("listHeader", "[one, 2]")
+				.containsEntry("mapHeader", "{key=1}")
+				.doesNotContainKey("nullHeader");
 	}
 
 }

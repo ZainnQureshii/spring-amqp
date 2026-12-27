@@ -7,6 +7,7 @@ package org.springframework.rabbit.stream.support.converter;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -29,6 +30,8 @@ import org.springframework.util.StringUtils;
 
 /**
  * Default {@link StreamMessageConverter}.
+ * A header value of a type that is not mapped to an AMQP 1.0 type is sent as its
+ * {@code toString()}, and a {@link Class} as its name.
  *
  * @author Gary Russell
  * @author Ngoc Nhan
@@ -115,6 +118,9 @@ public class DefaultStreamMessageConverter implements StreamMessageConverter {
 	}
 
 	private void mapProp(String key, @Nullable Object val, ApplicationPropertiesBuilder builder) {
+		if (val == null) {
+			return;
+		}
 		if (val instanceof String string) {
 			builder.entry(key, string);
 		}
@@ -144,6 +150,18 @@ public class DefaultStreamMessageConverter implements StreamMessageConverter {
 		}
 		else if (val instanceof byte[] bytes) {
 			builder.entry(key, bytes);
+		}
+		else if (val instanceof Boolean booleanValue) {
+			builder.entry(key, booleanValue);
+		}
+		else if (val instanceof Date date) {
+			builder.entryTimestamp(key, date.getTime());
+		}
+		else if (val instanceof Class<?> clazz) {
+			builder.entry(key, clazz.getName());
+		}
+		else {
+			builder.entry(key, val.toString());
 		}
 	}
 
